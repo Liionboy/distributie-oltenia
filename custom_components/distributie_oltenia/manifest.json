@@ -1,15 +1,14 @@
 {
-    "domain": "distributie_oltenia",
-    "name": "Distribuție Oltenia",
-    "codeowners": [
-        "@Liionboy"
-    ],
-    "config_flow": true,
-    "documentation": "https://github.com/Liionboy/distributie-oltenia",
-    "requirements": [
-        "beautifulsoup4>=4.0.0"
-    ],
-    "iot_class": "cloud_polling",
-    "version": "1.2.2"
+  "domain": "distributie_oltenia",
+  "name": "Distribuție Oltenia",
+  "codeowners": [
+    "@Liionboy"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/Liionboy/distributie-oltenia",
+  "requirements": [
+    "beautifulsoup4>=4.0.0"
+  ],
+  "iot_class": "cloud_polling",
+  "version": "1.2.3"
 }
-
