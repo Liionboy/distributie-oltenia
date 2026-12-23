@@ -2,7 +2,14 @@ import logging
 import voluptuous as vol
 from homeassistant import config_entries
 
-from .const import DOMAIN, CONF_EMAIL, CONF_PASSWORD, CONF_TOKEN, CONF_POD
+from .const import (
+    DOMAIN,
+    CONF_EMAIL,
+    CONF_PASSWORD,
+    CONF_TOKEN,
+    CONF_POD,
+    CONF_WAF_COOKIE,
+)
 from .deo import DEOPortal
 
 _LOGGER = logging.getLogger(__name__)
@@ -13,6 +20,7 @@ STEP_USER_DATA_SCHEMA = vol.Schema(
         vol.Required(CONF_PASSWORD): str,
         vol.Optional(CONF_POD): str,
         vol.Optional(CONF_TOKEN): str,
+        vol.Optional(CONF_WAF_COOKIE): str,
     }
 )
 
@@ -28,9 +36,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             try:
                 # Validate credentials
-                valid = await self.hass.async_add_executor_job(
-                    self._validate_input, user_input
-                )
+                valid = await self._validate_input(user_input)
                 
                 if valid:
                     return self.async_create_entry(
@@ -46,15 +52,26 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             step_id="user", data_schema=STEP_USER_DATA_SCHEMA, errors=errors
         )
 
-    def _validate_input(self, data):
+    async def _validate_input(self, data):
         """Validate the user input allows us to connect."""
+        cookie = data.get(CONF_WAF_COOKIE)
+        if not cookie:
+            try:
+                with open(
+                    self.hass.config.path("distributie_oltenia_cookie.txt"),
+                    encoding="utf-8",
+                ) as fh:
+                    cookie = fh.read().strip() or None
+            except OSError:
+                cookie = None
         portal = DEOPortal(
             data[CONF_EMAIL], 
             data[CONF_PASSWORD], 
             data.get(CONF_TOKEN),
-            data.get(CONF_POD)
+            data.get(CONF_POD),
+            cookie,
         )
-        if not portal.login():
+        if not await portal.login():
             return False
             
         return True

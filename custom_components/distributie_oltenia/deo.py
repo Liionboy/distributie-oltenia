@@ -30,18 +30,32 @@ def parse_european_number(val):
 class DEOPortal:
     """Interface for Distributie Oltenia Portal (async)."""
 
-    def __init__(self, email, password, token=None, pod=None):
+    def __init__(self, email, password, token=None, pod=None, waf_cookie=None):
         self.email = email
         self.password = password
         self.base_url = "https://portal.distributieoltenia.ro"
         self.logged_in = False
         self.token = token
         self.pod = pod
+        self.waf_cookie = waf_cookie
         self._cookies = None
+
+    def _initial_cookie_dict(self):
+        """Parse the configured WAF cookie string into a dict."""
+        cookies = {}
+        if self.waf_cookie:
+            for part in str(self.waf_cookie).split(";"):
+                key, sep, value = part.strip().partition("=")
+                if sep and key:
+                    cookies[key.strip()] = value.strip()
+        return cookies
 
     async def _get_session(self):
         """Create an aiohttp session with stored cookies."""
         jar = aiohttp.CookieJar()
+        initial = self._initial_cookie_dict()
+        if initial:
+            jar.update_cookies(initial)
         if self._cookies:
             jar.update_cookies(self._cookies)
         return aiohttp.ClientSession(
@@ -53,8 +67,13 @@ class DEOPortal:
     async def login(self):
         """Perform login using Keycloak/Laravel flow."""
         try:
+            jar = aiohttp.CookieJar()
+            initial = self._initial_cookie_dict()
+            if initial:
+                jar.update_cookies(initial)
             async with aiohttp.ClientSession(
                 headers=DEFAULT_HEADERS,
+                cookie_jar=jar,
                 timeout=REQUEST_TIMEOUT,
             ) as session:
                 login_url = f"{self.base_url}/loginuserkeycloak?user_type=end_client"
@@ -67,6 +86,13 @@ class DEOPortal:
                         return False
 
                     text = await r.text()
+
+                if "Validation request" in text or "/captcha_resp" in text:
+                    _LOGGER.error(
+                        "DEO: WAF captcha challenge received — "
+                        "set/refresh waf_cookie (x-bni-ci, BNIS_x-bni-jas)"
+                    )
+                    return False
 
                 soup = BeautifulSoup(text, "html.parser")
                 login_form = soup.find("form", id="kc-form-login")
@@ -201,6 +227,10 @@ class DEOPortal:
                         _LOGGER.error("DEO: History page returned %s", r.status)
                         return None
                     text = await r.text()
+
+                if "Validation request" in text or "/captcha_resp" in text:
+                    _LOGGER.error("DEO: WAF captcha challenge on history page")
+                    return None
 
                 data_match = re.search(r'(?:let|var)\s+data\s*=\s*(\[.*?\]);', text, re.DOTALL)
                 if not data_match:

@@ -6,12 +6,29 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import DOMAIN, CONF_EMAIL, CONF_PASSWORD, CONF_TOKEN, CONF_POD
+from .const import (
+    DOMAIN,
+    CONF_EMAIL,
+    CONF_PASSWORD,
+    CONF_TOKEN,
+    CONF_POD,
+    CONF_WAF_COOKIE,
+)
 from .deo import DEOPortal
 
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS: list[Platform] = [Platform.SENSOR]
+
+
+def _read_cookie_file(hass: HomeAssistant):
+    """Read optional WAF cookie from <config>/distributie_oltenia_cookie.txt."""
+    path = hass.config.path("distributie_oltenia_cookie.txt")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return fh.read().strip() or None
+    except OSError:
+        return None
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -21,8 +38,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     password = entry.data[CONF_PASSWORD]
     token = entry.data.get(CONF_TOKEN)
     pod = entry.data.get(CONF_POD)
+    cookie = entry.data.get(CONF_WAF_COOKIE)
+    if not cookie:
+        cookie = await hass.async_add_executor_job(_read_cookie_file, hass)
 
-    portal = DEOPortal(email, password, token, pod)
+    portal = DEOPortal(email, password, token, pod, cookie)
 
     async def async_update_data():
         """Fetch data from API."""
