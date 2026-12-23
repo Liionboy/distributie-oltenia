@@ -56,14 +56,17 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Validate the user input allows us to connect."""
         cookie = data.get(CONF_WAF_COOKIE)
         if not cookie:
-            try:
-                with open(
-                    self.hass.config.path("distributie_oltenia_cookie.txt"),
-                    encoding="utf-8",
-                ) as fh:
-                    cookie = fh.read().strip() or None
-            except OSError:
-                cookie = None
+            def _read_cookie_file():
+                try:
+                    with open(
+                        self.hass.config.path("distributie_oltenia_cookie.txt"),
+                        encoding="utf-8",
+                    ) as fh:
+                        return fh.read().strip() or None
+                except OSError:
+                    return None
+
+            cookie = await self.hass.async_add_executor_job(_read_cookie_file)
         portal = DEOPortal(
             data[CONF_EMAIL], 
             data[CONF_PASSWORD], 

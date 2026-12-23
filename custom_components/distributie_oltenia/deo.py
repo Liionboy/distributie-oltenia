@@ -9,9 +9,7 @@ from bs4 import BeautifulSoup
 _LOGGER = logging.getLogger(__name__)
 
 DEFAULT_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-    "Referer": "https://portal.distributieoltenia.ro/",
-    "Accept-Language": "ro-RO,ro;q=0.9,en-US;q=0.8,en;q=0.7",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
 }
 
 REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30)
@@ -215,13 +213,8 @@ class DEOPortal:
                 encoded_token = quote(token, safe="")
                 history_url = f"{self.base_url}/pages/istoricIndecsi?token={encoded_token}"
 
-                headers = {
-                    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
-                    "Referer": f"{self.base_url}/pages/dashboard",
-                }
-
                 _LOGGER.debug("DEO: Fetching history page...")
-                async with session.get(history_url, headers=headers) as r:
+                async with session.get(history_url) as r:
                     _LOGGER.debug("DEO: Got status: %s", r.status)
                     if r.status != 200:
                         _LOGGER.error("DEO: History page returned %s", r.status)
